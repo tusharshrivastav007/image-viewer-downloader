@@ -70,17 +70,33 @@ export function getTokenFromRequest(req) {
   return cookies[COOKIE_NAME] || null;
 }
 
-export function setSessionCookie(res, token) {
+function isHttpsRequest(req) {
+  if (!req) return false;
+  if (req.secure) return true;
+  const proto = req.headers?.['x-forwarded-proto'];
+  if (typeof proto === 'string') {
+    return proto.split(',')[0].trim() === 'https';
+  }
+  return false;
+}
+
+export function setSessionCookie(res, token, req) {
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: isHttpsRequest(req),
     path: '/',
     maxAge: TOKEN_TTL_MS
   });
 }
 
-export function clearSessionCookie(res) {
-  res.clearCookie(COOKIE_NAME, { path: '/' });
+export function clearSessionCookie(res, req) {
+  res.clearCookie(COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: isHttpsRequest(req),
+    path: '/'
+  });
 }
 
 export function requireAdmin(req, res, next) {

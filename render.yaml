@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: image-viewer-downloader
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATA_DIR
+        value: /var/data/data
+      - key: STORAGE_DIR
+        value: /var/data/storage
+    disk:
+      name: archive-storage
+      mountPath: /var/data
+      sizeGB: 10

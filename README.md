@@ -36,3 +36,37 @@ A full-stack web application with a public **Web Gallery (`/`)** and a password-
    - Web Gallery: `http://localhost:5000/`
    - Admin Panel: `http://localhost:5000/admin`
 
+## Production Deployment (Persistent Node / Docker Host)
+
+Because the backend stores SQLite (`data/app.db`), original/thumbnail images (`storage/`), and runs an in-memory background ZIP extractor, deploy the full-stack app as a single Node 22+ / Docker service with persistent storage rather than Vercel static/serverless hosting.
+
+### Option A: Render (`render.yaml`)
+1. Push this repo to GitHub and create a **Blueprint** in Render pointing to the repo.
+2. Render will use `render.yaml` + `Dockerfile`, attach a persistent disk at `/var/data`, and prompt for `ADMIN_PASSWORD`.
+3. Health check is configured at `/api/health`.
+
+### Option B: Railway (`railway.toml`)
+1. Create a new Railway project from this GitHub repo (`railway.toml` uses `Dockerfile`).
+2. Add a **Volume** (e.g., mounted at `/var/data`) and set:
+   - `NODE_ENV=production`
+   - `ADMIN_PASSWORD=<your-password>`
+   - `AUTH_SECRET=<long-random-secret>`
+   - `DATA_DIR=/var/data/data`
+   - `STORAGE_DIR=/var/data/storage`
+
+### Option C: Docker on any VPS
+```bash
+docker build -t image-viewer-downloader .
+docker run -d \
+  --name image-viewer \
+  -p 5000:5000 \
+  -e NODE_ENV=production \
+  -e ADMIN_PASSWORD=changeme123 \
+  -e AUTH_SECRET=replace-with-a-long-random-secret \
+  -e DATA_DIR=/var/data/data \
+  -e STORAGE_DIR=/var/data/storage \
+  -v ivd_data:/var/data \
+  --restart unless-stopped \
+  image-viewer-downloader
+```
+

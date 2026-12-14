@@ -10,6 +10,7 @@ ensureDirectories();
 recoverInterruptedJobs();
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json());
 
 app.use(publicRouter);
@@ -23,6 +24,8 @@ if (fs.existsSync(CLIENT_DIST_DIR)) {
     }
     return res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
   });
+} else if (process.env.NODE_ENV === 'production') {
+  console.warn(`Client build not found at ${CLIENT_DIST_DIR}. Run "npm run build" to serve the UI.`);
 }
 
 app.use((err, _req, res, _next) => {

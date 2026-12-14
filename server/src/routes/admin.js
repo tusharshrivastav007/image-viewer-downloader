@@ -59,12 +59,12 @@ adminRouter.post('/login', (req, res) => {
     return res.status(401).json({ error: 'Invalid admin password' });
   }
   const token = createSessionToken();
-  setSessionCookie(res, token);
+  setSessionCookie(res, token, req);
   return res.json({ authenticated: true });
 });
 
-adminRouter.post('/logout', (_req, res) => {
-  clearSessionCookie(res);
+adminRouter.post('/logout', (req, res) => {
+  clearSessionCookie(res, req);
   res.json({ authenticated: false });
 });
 
