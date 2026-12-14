@@ -15,6 +15,7 @@ import {
   UploadCloud,
   XCircle
 } from 'lucide-react';
+import { API_BASE, apiFetch, apiUrl } from '../utils/api.js';
 import { formatBytes, formatDateTime } from '../utils/format.js';
 
 const ACTIVE_STATUSES = new Set(['queued', 'scanning', 'extracting']);
@@ -60,7 +61,7 @@ export default function AdminPage() {
 
   const checkSession = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/session');
+      const res = await apiFetch('/api/admin/session');
       const data = await res.json();
       setAuthenticated(Boolean(data.authenticated));
     } finally {
@@ -76,8 +77,8 @@ export default function AdminPage() {
       if (selectedLevelFilter !== 'all') logParams.set('level', selectedLevelFilter);
 
       const [jobsRes, logsRes] = await Promise.all([
-        fetch('/api/admin/jobs'),
-        fetch(`/api/admin/audit-logs?${logParams.toString()}`)
+        apiFetch('/api/admin/jobs'),
+        apiFetch(`/api/admin/audit-logs?${logParams.toString()}`)
       ]);
 
       if (jobsRes.status === 401 || logsRes.status === 401) {
@@ -121,7 +122,7 @@ export default function AdminPage() {
     e.preventDefault();
     setAuthError('');
     try {
-      const res = await fetch('/api/admin/login', {
+      const res = await apiFetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password })
@@ -139,7 +140,7 @@ export default function AdminPage() {
   }
 
   async function handleLogout() {
-    await fetch('/api/admin/logout', { method: 'POST' });
+    await apiFetch('/api/admin/logout', { method: 'POST' });
     setAuthenticated(false);
     setJobs([]);
     setLogs([]);
@@ -161,7 +162,10 @@ export default function AdminPage() {
     formData.append('zip', file);
 
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/admin/upload');
+    xhr.open('POST', apiUrl('/api/admin/upload'));
+    if (API_BASE) {
+      xhr.withCredentials = true;
+    }
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
@@ -180,12 +184,20 @@ export default function AdminPage() {
         return;
       }
 
+      if (xhr.status === 413) {
+        setFeedback({
+          type: 'error',
+          text: 'Upload rejected (413): file exceeds Vercel’s 4.5 MB serverless limit. Deploy the backend on Render/Railway and set VITE_API_BASE to upload larger ZIPs.'
+        });
+        return;
+      }
+
       try {
         const resp = JSON.parse(xhr.responseText);
         if (xhr.status >= 200 && xhr.status < 300) {
           setFeedback({
             type: 'success',
-            text: `Uploaded "${resp.job.original_filename}". Background extraction started.`
+            text: `Uploaded "${resp.job.original_filename}". Extraction ${resp.job.status === 'completed' ? 'completed' : 'started'}.`
           });
           void loadAdminData();
         } else {
@@ -209,7 +221,7 @@ export default function AdminPage() {
       return;
     }
     try {
-      const res = await fetch(`/api/admin/jobs/${job.id}`, { method: 'DELETE' });
+      const res = await apiFetch(`/api/admin/jobs/${job.id}`, { method: 'DELETE' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Delete failed');
       if (selectedJobFilter === job.id) setSelectedJobFilter('ALL');

@@ -3,7 +3,7 @@ import fsp from 'node:fs/promises';
 import crypto from 'node:crypto';
 import express from 'express';
 import multer from 'multer';
-import { MAX_UPLOAD_MB, ORIGINALS_DIR, THUMBS_DIR, UPLOADS_DIR } from '../config.js';
+import { IS_VERCEL, MAX_UPLOAD_MB, ORIGINALS_DIR, THUMBS_DIR, UPLOADS_DIR } from '../config.js';
 import { db, addAuditLog } from '../db.js';
 import {
   clearSessionCookie,
@@ -69,7 +69,7 @@ adminRouter.post('/logout', (req, res) => {
 });
 
 adminRouter.post('/upload', requireAdmin, (req, res) => {
-  upload.single('zip')(req, res, (err) => {
+  upload.single('zip')(req, res, async (err) => {
     if (err) {
       return res.status(400).json({ error: err.message || 'Upload failed' });
     }
@@ -92,7 +92,10 @@ adminRouter.post('/upload', requireAdmin, (req, res) => {
       message: `Uploaded ${req.file.originalname} (${(req.file.size / (1024 * 1024)).toFixed(2)} MB). Queued for background extraction.`
     });
 
-    enqueueZipJob(jobId, req.file.path);
+    const extractionPromise = enqueueZipJob(jobId, req.file.path);
+    if (IS_VERCEL) {
+      await extractionPromise;
+    }
 
     const job = db.prepare(`SELECT * FROM zip_jobs WHERE id = ?`).get(jobId);
     return res.status(202).json({ job });

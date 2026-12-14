@@ -57,8 +57,10 @@ export function recoverInterruptedJobs() {
 }
 
 export function enqueueZipJob(jobId, zipFilePath) {
-  jobQueue.push({ jobId, zipFilePath });
-  void processQueue();
+  return new Promise((resolve) => {
+    jobQueue.push({ jobId, zipFilePath, resolve });
+    void processQueue();
+  });
 }
 
 async function processQueue() {
@@ -67,7 +69,11 @@ async function processQueue() {
   try {
     while (jobQueue.length > 0) {
       const next = jobQueue.shift();
-      await runExtractionJob(next.jobId, next.zipFilePath);
+      try {
+        await runExtractionJob(next.jobId, next.zipFilePath);
+      } finally {
+        next.resolve?.();
+      }
     }
   } finally {
     activeWorker = false;

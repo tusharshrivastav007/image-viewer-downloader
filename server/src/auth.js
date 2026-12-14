@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { ADMIN_PASSWORD, AUTH_SECRET } from './config.js';
+import { ADMIN_PASSWORD, AUTH_SECRET, CORS_ORIGINS } from './config.js';
 
 const COOKIE_NAME = 'ivd_admin_session';
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -80,23 +80,26 @@ function isHttpsRequest(req) {
   return false;
 }
 
+function getCookieOptions(req) {
+  const secure = isHttpsRequest(req);
+  const crossOrigin = CORS_ORIGINS.length > 0 && secure;
+  return {
+    httpOnly: true,
+    sameSite: crossOrigin ? 'none' : 'lax',
+    secure,
+    path: '/'
+  };
+}
+
 export function setSessionCookie(res, token, req) {
   res.cookie(COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isHttpsRequest(req),
-    path: '/',
+    ...getCookieOptions(req),
     maxAge: TOKEN_TTL_MS
   });
 }
 
 export function clearSessionCookie(res, req) {
-  res.clearCookie(COOKIE_NAME, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: isHttpsRequest(req),
-    path: '/'
-  });
+  res.clearCookie(COOKIE_NAME, getCookieOptions(req));
 }
 
 export function requireAdmin(req, res, next) {

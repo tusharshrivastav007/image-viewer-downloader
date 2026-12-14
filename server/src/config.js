@@ -11,6 +11,10 @@ export const ROOT_DIR = path.resolve(SERVER_DIR, '..');
 dotenv.config({ path: path.join(ROOT_DIR, '.env') });
 
 export const IS_VERCEL = Boolean(process.env.VERCEL);
+export const CORS_ORIGINS = (process.env.CORS_ORIGIN || '')
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 export const PORT = Number(process.env.PORT || 5000);
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 export const AUTH_SECRET = process.env.AUTH_SECRET || 'local-dev-secret-change-in-production';

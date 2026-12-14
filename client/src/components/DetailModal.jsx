@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   X
 } from 'lucide-react';
+import { apiFetch, apiUrl } from '../utils/api.js';
 import { formatBytes, formatDateTime, formatExposure } from '../utils/format.js';
 
 export default function DetailModal({ imageId, onClose, onNavigate }) {
@@ -24,7 +25,7 @@ export default function DetailModal({ imageId, onClose, onNavigate }) {
     setError('');
     setNativeZoom(false);
 
-    fetch(`/api/images/${encodeURIComponent(imageId)}`)
+    apiFetch(`/api/images/${encodeURIComponent(imageId)}`)
       .then(async (res) => {
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
@@ -85,7 +86,7 @@ export default function DetailModal({ imageId, onClose, onNavigate }) {
               </button>
               {detail && (
                 <a
-                  href={detail.originalUrl}
+                  href={apiUrl(detail.originalUrl)}
                   target="_blank"
                   rel="noreferrer"
                   className="icon-btn"
@@ -106,7 +107,7 @@ export default function DetailModal({ imageId, onClose, onNavigate }) {
             {error && <div className="stage-state error">{error}</div>}
             {!loading && !error && detail && (
               <img
-                src={detail.originalUrl}
+                src={apiUrl(detail.originalUrl)}
                 alt={detail.filename}
                 className={nativeZoom ? 'img-native' : 'img-fit'}
               />
@@ -150,7 +151,7 @@ export default function DetailModal({ imageId, onClose, onNavigate }) {
             <>
               <div className="detail-cta-group">
                 <a
-                  href={detail.downloadUrl}
+                  href={apiUrl(detail.downloadUrl)}
                   download={detail.filename}
                   className="btn-primary full-width"
                 >

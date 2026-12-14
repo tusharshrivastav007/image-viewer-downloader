@@ -11,6 +11,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import DetailModal from '../components/DetailModal.jsx';
+import { apiFetch, apiUrl } from '../utils/api.js';
 import { formatBytes } from '../utils/format.js';
 
 export default function GalleryPage() {
@@ -53,7 +54,7 @@ export default function GalleryPage() {
       if (format !== 'ALL') params.set('format', format);
       if (jobId !== 'ALL') params.set('jobId', jobId);
 
-      const res = await fetch(`/api/images?${params.toString()}`);
+      const res = await apiFetch(`/api/images?${params.toString()}`);
       if (!res.ok) throw new Error('Failed to load images');
       const data = await res.json();
       setImages(data.items);
@@ -206,7 +207,7 @@ export default function GalleryPage() {
                   onClick={() => openDetail(img.id)}
                   title={`Preview ${img.filename}`}
                 >
-                  <img src={img.thumbUrl} alt={img.filename} loading="lazy" />
+                  <img src={apiUrl(img.thumbUrl)} alt={img.filename} loading="lazy" />
                   <span className="format-tag">{img.format}</span>
                 </button>
                 <div className="card-body">
@@ -229,7 +230,7 @@ export default function GalleryPage() {
                       Preview
                     </button>
                     <a
-                      href={img.downloadUrl}
+                      href={apiUrl(img.downloadUrl)}
                       download={img.filename}
                       className="btn-ghost primary"
                     >
@@ -264,7 +265,7 @@ export default function GalleryPage() {
                         className="list-thumb-btn"
                         onClick={() => openDetail(img.id)}
                       >
-                        <img src={img.thumbUrl} alt={img.filename} loading="lazy" />
+                        <img src={apiUrl(img.thumbUrl)} alt={img.filename} loading="lazy" />
                       </button>
                     </td>
                     <td>
@@ -294,7 +295,7 @@ export default function GalleryPage() {
                           Detail
                         </button>
                         <a
-                          href={img.downloadUrl}
+                          href={apiUrl(img.downloadUrl)}
                           download={img.filename}
                           className="btn-ghost primary"
                         >
