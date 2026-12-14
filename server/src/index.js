@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { CLIENT_DIST_DIR, PORT, ensureDirectories } from './config.js';
+import { recoverInterruptedJobs } from './extractor.js';
+import { publicRouter } from './routes/public.js';
+import { adminRouter } from './routes/admin.js';
+
+ensureDirectories();
+recoverInterruptedJobs();
+
+const app = express();
+app.use(express.json());
+
+app.use(publicRouter);
+app.use('/api/admin', adminRouter);
+
+if (fs.existsSync(CLIENT_DIST_DIR)) {
+  app.use(express.static(CLIENT_DIST_DIR));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/') || req.path.startsWith('/files/')) {
+      return next();
+    }
+    return res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
+  });
+}
+
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled error:', err);
+  res.status(500).json({ error: err.message || 'Internal server error' });
+});
+
+app.listen(PORT, () => {
+  console.log(`Server listening on http://localhost:${PORT}`);
+});
+

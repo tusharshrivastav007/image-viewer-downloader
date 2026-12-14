@@ -1,0 +1,7 @@
+node_modules/
+client/dist/
+storage/
+data/
+.env
+*.log
+
