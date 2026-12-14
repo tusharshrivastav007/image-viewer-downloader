@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { CLIENT_DIST_DIR, PORT, ensureDirectories } from './config.js';
+import { CLIENT_DIST_DIR, IS_VERCEL, PORT, ensureDirectories } from './config.js';
 import { recoverInterruptedJobs } from './extractor.js';
 import { publicRouter } from './routes/public.js';
 import { adminRouter } from './routes/admin.js';
@@ -24,7 +24,7 @@ if (fs.existsSync(CLIENT_DIST_DIR)) {
     }
     return res.sendFile(path.join(CLIENT_DIST_DIR, 'index.html'));
   });
-} else if (process.env.NODE_ENV === 'production') {
+} else if (!IS_VERCEL && process.env.NODE_ENV === 'production') {
   console.warn(`Client build not found at ${CLIENT_DIST_DIR}. Run "npm run build" to serve the UI.`);
 }
 
@@ -33,7 +33,11 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`Server listening on http://localhost:${PORT}`);
-});
+if (!IS_VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Server listening on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
 

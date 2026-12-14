@@ -2,9 +2,10 @@
   "name": "image-viewer-downloader",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "High-quality image archive viewer, downloader, and background ZIP extractor with admin audit logs",
   "engines": {
-    "node": ">=22.5.0"
+    "node": "22.x"
   },
   "scripts": {
     "install:all": "npm install --prefix server && npm install --prefix client",

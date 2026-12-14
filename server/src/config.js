@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 
@@ -9,14 +10,19 @@ export const ROOT_DIR = path.resolve(SERVER_DIR, '..');
 
 dotenv.config({ path: path.join(ROOT_DIR, '.env') });
 
+export const IS_VERCEL = Boolean(process.env.VERCEL);
 export const PORT = Number(process.env.PORT || 5000);
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 export const AUTH_SECRET = process.env.AUTH_SECRET || 'local-dev-secret-change-in-production';
 export const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 2048);
 export const THUMB_SIZE = Number(process.env.THUMB_SIZE || 480);
 
-export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
-export const STORAGE_DIR = process.env.STORAGE_DIR ? path.resolve(process.env.STORAGE_DIR) : path.join(ROOT_DIR, 'storage');
+const DEFAULT_BASE_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'image-viewer-downloader')
+  : ROOT_DIR;
+
+export const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(DEFAULT_BASE_DIR, 'data');
+export const STORAGE_DIR = process.env.STORAGE_DIR ? path.resolve(process.env.STORAGE_DIR) : path.join(DEFAULT_BASE_DIR, 'storage');
 export const UPLOADS_DIR = path.join(STORAGE_DIR, 'uploads');
 export const ORIGINALS_DIR = path.join(STORAGE_DIR, 'originals');
 export const THUMBS_DIR = path.join(STORAGE_DIR, 'thumbs');
