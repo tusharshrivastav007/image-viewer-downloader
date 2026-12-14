@@ -18,7 +18,8 @@ export const CORS_ORIGINS = (process.env.CORS_ORIGIN || '')
 export const PORT = Number(process.env.PORT || 5000);
 export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 export const AUTH_SECRET = process.env.AUTH_SECRET || 'local-dev-secret-change-in-production';
-export const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 2048);
+export const MAX_UPLOAD_MB = Number(process.env.MAX_UPLOAD_MB || 10240);
+export const UPLOAD_CHUNK_BYTES = Number(process.env.UPLOAD_CHUNK_BYTES || 3 * 1024 * 1024);
 export const THUMB_SIZE = Number(process.env.THUMB_SIZE || 480);
 
 const DEFAULT_BASE_DIR = IS_VERCEL

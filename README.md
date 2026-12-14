@@ -40,6 +40,9 @@ A full-stack web application with a public **Web Gallery (`/`)** and a password-
 
 Because the backend stores SQLite (`data/app.db`), original/thumbnail images (`storage/`), and runs an in-memory background ZIP extractor, deploy the full-stack app as a single Node 22+ / Docker service with persistent storage rather than Vercel static/serverless hosting.
 
+- **Large ZIPs (e.g. 3.2 GB+):** Archives larger than 3 MB are automatically uploaded in **3 MB chunks** (`/api/admin/upload/init`, `/api/admin/upload/chunk`, `/api/admin/upload/complete`) with automatic retries, up to `MAX_UPLOAD_MB` (default `10240` MB = 10 GB).
+- **Optional Vercel frontend + Render/Railway backend:** Set `VITE_API_BASE=https://<your-backend-url>` on Vercel and `CORS_ORIGIN=https://<your-vercel-url>` on the backend.
+
 ### Option A: Render (`render.yaml`)
 1. Push this repo to GitHub and create a **Blueprint** in Render pointing to the repo.
 2. Render will use `render.yaml` + `Dockerfile`, attach a persistent disk at `/var/data`, and prompt for `ADMIN_PASSWORD`.

@@ -15,7 +15,9 @@ services:
         value: /var/data/data
       - key: STORAGE_DIR
         value: /var/data/storage
+      - key: MAX_UPLOAD_MB
+        value: "10240"
     disk:
       name: archive-storage
       mountPath: /var/data
-      sizeGB: 10
+      sizeGB: 20

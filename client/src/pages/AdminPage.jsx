@@ -19,6 +19,7 @@ import { API_BASE, apiFetch, apiUrl } from '../utils/api.js';
 import { formatBytes, formatDateTime } from '../utils/format.js';
 
 const ACTIVE_STATUSES = new Set(['queued', 'scanning', 'extracting']);
+const CLIENT_CHUNK_BYTES = 3 * 1024 * 1024;
 
 function StatusBadge({ status }) {
   const map = {
@@ -55,9 +56,11 @@ export default function AdminPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadPct, setUploadPct] = useState(0);
   const [uploadFilename, setUploadFilename] = useState('');
+  const [uploadDetail, setUploadDetail] = useState('');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const fileInputRef = useRef(null);
+  const uploadAbortRef = useRef(null);
 
   const checkSession = useCallback(async () => {
     try {
@@ -146,6 +149,146 @@ export default function AdminPage() {
     setLogs([]);
   }
 
+  async function uploadChunkWithRetry({ uploadId, chunkIndex, blob, signal }) {
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      if (signal.aborted) {
+        throw new Error('Upload cancelled');
+      }
+      try {
+        const res = await apiFetch(
+          `/api/admin/upload/chunk?uploadId=${encodeURIComponent(uploadId)}&chunkIndex=${chunkIndex}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: blob,
+            signal
+          }
+        );
+
+        if (res.status === 401) {
+          const err = new Error('Session expired. Please sign in again.');
+          err.status = 401;
+          throw err;
+        }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const err = new Error(data.error || `Chunk ${chunkIndex + 1} failed (${res.status})`);
+          err.status = res.status;
+          if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+            err.fatal = true;
+          }
+          throw err;
+        }
+        return;
+      } catch (err) {
+        if (signal.aborted || err.name === 'AbortError') {
+          throw new Error('Upload cancelled');
+        }
+        if (err.status === 401 || err.fatal || attempt === maxAttempts) {
+          throw err;
+        }
+        await new Promise((r) => setTimeout(r, 500 * attempt));
+      }
+    }
+  }
+
+  async function uploadZipInChunks(file) {
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    let uploadId = null;
+
+    const totalChunks = Math.ceil(file.size / CLIENT_CHUNK_BYTES);
+
+    try {
+      setUploadDetail(`Initializing upload (${formatBytes(file.size)})…`);
+      const initRes = await apiFetch('/api/admin/upload/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: file.name,
+          totalSize: file.size,
+          totalChunks
+        }),
+        signal: controller.signal
+      });
+
+      if (initRes.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
+
+      const initData = await initRes.json().catch(() => ({}));
+      if (!initRes.ok) {
+        throw new Error(initData.error || `Failed to start upload (${initRes.status})`);
+      }
+
+      uploadId = initData.uploadId;
+      const serverChunkSize = initData.chunkSize || CLIENT_CHUNK_BYTES;
+      const serverTotalChunks = initData.totalChunks || totalChunks;
+
+      for (let i = 0; i < serverTotalChunks; i += 1) {
+        const start = i * serverChunkSize;
+        const end = Math.min(file.size, start + serverChunkSize);
+        const slice = file.slice(start, end);
+
+        await uploadChunkWithRetry({
+          uploadId,
+          chunkIndex: i,
+          blob: slice,
+          signal: controller.signal
+        });
+
+        const pct = Math.min(99, Math.round((end / file.size) * 100));
+        setUploadPct(pct);
+        setUploadDetail(
+          `${formatBytes(end)} / ${formatBytes(file.size)} — chunk ${i + 1} / ${serverTotalChunks}`
+        );
+      }
+
+      setUploadDetail('Finalizing archive and starting extraction…');
+      const completeRes = await apiFetch('/api/admin/upload/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uploadId }),
+        signal: controller.signal
+      });
+
+      if (completeRes.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
+
+      const completeData = await completeRes.json().catch(() => ({}));
+      if (!completeRes.ok) {
+        throw new Error(completeData.error || 'Failed to finalize uploaded archive');
+      }
+
+      setUploadPct(100);
+      setFeedback({
+        type: 'success',
+        text: `Uploaded "${completeData.job.original_filename}". Extraction ${completeData.job.status === 'completed' ? 'completed' : 'started'}.`
+      });
+      void loadAdminData();
+    } catch (err) {
+      if (uploadId) {
+        void apiFetch(`/api/admin/upload/${encodeURIComponent(uploadId)}`, { method: 'DELETE' }).catch(() => {});
+      }
+      if (err.status === 401) {
+        setAuthenticated(false);
+      } else {
+        setFeedback({ type: 'error', text: err.message || 'Upload failed' });
+      }
+    } finally {
+      uploadAbortRef.current = null;
+      setUploading(false);
+      setUploadPct(0);
+      setUploadFilename('');
+      setUploadDetail('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
+
   function uploadZipFile(file) {
     if (!file) return;
     if (!file.name.toLowerCase().endsWith('.zip')) {
@@ -157,6 +300,12 @@ export default function AdminPage() {
     setUploading(true);
     setUploadPct(0);
     setUploadFilename(file.name);
+    setUploadDetail('');
+
+    if (file.size > CLIENT_CHUNK_BYTES) {
+      void uploadZipInChunks(file);
+      return;
+    }
 
     const formData = new FormData();
     formData.append('zip', file);
@@ -170,6 +319,7 @@ export default function AdminPage() {
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {
         setUploadPct(Math.round((event.loaded / event.total) * 100));
+        setUploadDetail(`${formatBytes(event.loaded)} / ${formatBytes(event.total)}`);
       }
     };
 
@@ -177,6 +327,7 @@ export default function AdminPage() {
       setUploading(false);
       setUploadPct(0);
       setUploadFilename('');
+      setUploadDetail('');
       if (fileInputRef.current) fileInputRef.current.value = '';
 
       if (xhr.status === 401) {
@@ -187,7 +338,7 @@ export default function AdminPage() {
       if (xhr.status === 413) {
         setFeedback({
           type: 'error',
-          text: 'Upload rejected (413): file exceeds Vercel’s 4.5 MB serverless limit. Deploy the backend on Render/Railway and set VITE_API_BASE to upload larger ZIPs.'
+          text: 'Upload rejected (413): file exceeds the server/platform limit.'
         });
         return;
       }
@@ -210,6 +361,7 @@ export default function AdminPage() {
 
     xhr.onerror = () => {
       setUploading(false);
+      setUploadDetail('');
       setFeedback({ type: 'error', text: 'Network error while uploading ZIP archive' });
     };
 
@@ -365,9 +517,22 @@ export default function AdminPage() {
             {uploading ? (
               <div className="upload-progress-wrap">
                 <strong>Uploading {uploadFilename}… {uploadPct}%</strong>
+                {uploadDetail && <span>{uploadDetail}</span>}
                 <div className="progress-track">
                   <div className="progress-fill" style={{ width: `${uploadPct}%` }} />
                 </div>
+                {uploadAbortRef.current && (
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      uploadAbortRef.current?.abort();
+                    }}
+                  >
+                    Cancel Upload
+                  </button>
+                )}
               </div>
             ) : (
               <>
